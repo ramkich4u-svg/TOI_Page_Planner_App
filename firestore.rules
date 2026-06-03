@@ -1,0 +1,152 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (default-deny catch-all)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Common primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == "google.com"
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Check if the current user has admin access (or user role check from DB document helper)
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Checking roles
+    function isSystemAdmin() {
+      return isSignedIn() && getUserData().role == "admin";
+    }
+
+    function isSalesperson() {
+      return isSignedIn() && (getUserData().role == "admin" || getUserData().role == "sales");
+    }
+
+    // USERS COLLECTION
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isSystemAdmin());
+      allow list: if isSignedIn() && isSystemAdmin();
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidUser(request.resource.data);
+      allow update: if isSignedIn() && request.auth.uid == userId && isValidUser(request.resource.data) && (
+        // Prevent modifying role self-assignment unless already admin
+        (!incoming().diff(existing()).affectedKeys().hasAny(['role']) || isSystemAdmin())
+      );
+      allow delete: if isSignedIn() && isSystemAdmin();
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role'])
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.role in ['admin', 'sales'];
+    }
+
+    // PROJECTS COLLECTION
+    match /projects/{projectId} {
+      allow get: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isSystemAdmin() || exists(/databases/$(database)/documents/users/$(request.auth.uid)));
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isSystemAdmin() || exists(/databases/$(database)/documents/users/$(request.auth.uid)));
+      allow create: if isSignedIn() && isValidId(projectId) && isValidProject(request.resource.data);
+      allow update: if isSignedIn() && isValidId(projectId) && isValidProject(request.resource.data) && (
+        (existing().ownerId == request.auth.uid && incoming().ownerId == existing().ownerId) || isSystemAdmin()
+      );
+      allow delete: if isSignedIn() && isValidId(projectId) && (resource.data.ownerId == request.auth.uid || isSystemAdmin());
+
+      // PAGES SUB-COLLECTION
+      match /pages/{pageId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() && isValidId(pageId) && isValidPage(request.resource.data);
+        allow update: if isSignedIn() && isValidId(pageId) && isValidPage(request.resource.data) && (
+          // Restrict updating coordinates and notes checking
+          incoming().projectId == existing().projectId
+        );
+        allow delete: if isSignedIn() && isValidId(pageId);
+
+        // ADS SUB-COLLECTION
+        match /ads/{adId} {
+          allow get, list: if isSignedIn();
+          allow create: if isSignedIn() && isValidId(adId) && isValidAd(request.resource.data);
+          allow update: if isSignedIn() && isValidId(adId) && isValidAd(request.resource.data) && (
+            incoming().projectId == existing().projectId && incoming().pageId == existing().pageId
+          );
+          allow delete: if isSignedIn() && isValidId(adId);
+        }
+      }
+
+      // VERSIONS SUB-COLLECTION
+      match /versions/{versionId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() && isValidId(versionId) && isValidVersion(request.resource.data);
+        allow update: if isSignedIn() && isValidId(versionId) && isValidVersion(request.resource.data);
+        allow delete: if isSignedIn() && isValidId(versionId);
+      }
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['id', 'name', 'date', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.id is string
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 256
+        && data.ownerId == request.auth.uid;
+    }
+
+    function isValidPage(data) {
+      return data.keys().hasAll(['id', 'pageNumber', 'width', 'height', 'projectId', 'createdAt', 'updatedAt'])
+        && data.id is string
+        && data.pageNumber is int
+        && data.width is int
+        && data.height is int
+        && data.width >= 100
+        && data.width <= 800
+        && data.height >= 100
+        && data.height <= 1200
+        && data.projectId is string;
+    }
+
+    function isValidAd(data) {
+      return data.keys().hasAll(['id', 'client', 'revenue', 'width', 'height', 'x', 'y', 'category', 'pageId', 'projectId', 'createdAt', 'updatedAt'])
+        && data.id is string
+        && data.client is string
+        && data.client.size() > 0
+        && data.revenue is number
+        && data.width is int
+        && data.height is int
+        && data.x is int
+        && data.y is int
+        && data.category in ['retail', 'classified', 'editorial', 'political', 'finance', 'special']
+        && data.pageId is string
+        && data.projectId is string;
+    }
+
+    function isValidVersion(data) {
+      return data.keys().hasAll(['id', 'name', 'timestamp', 'pages', 'projectId'])
+        && data.id is string
+        && data.name is string
+        && data.projectId is string
+        && data.pages is list;
+    }
+  }
+}

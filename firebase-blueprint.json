@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account information and system role",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Unique identifier matching Firebase Auth UID"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User human name"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "sales"],
+          "description": "Role-based access level"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Profile creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Profile last modification timestamp"
+        }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Project": {
+      "title": "Ad Planning Project",
+      "description": "A container representing a specific newspaper issue planner",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique project identifier"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the newspaper edition plan"
+        },
+        "date": {
+          "type": "string",
+          "description": "Issue/publication date in YYYY-MM-DD format"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns this project"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "date", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Page": {
+      "title": "Newspaper Page Layout",
+      "description": "A dynamic broadsheet newspaper page with dimension configurations",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "pageNumber": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "integer",
+          "description": "Broad sheet page width in mm"
+        },
+        "height": {
+          "type": "integer",
+          "description": "Broad sheet page height in mm"
+        },
+        "comments": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "pageNumber", "width", "height", "projectId", "createdAt", "updatedAt"]
+    },
+    "Ad": {
+      "title": "Advertisement Box Allocation",
+      "description": "Dimensions and positions representing ad placeholder coordinates",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "client": {
+          "type": "string",
+          "description": "Advertiser client billing label"
+        },
+        "revenue": {
+          "type": "number",
+          "description": "Financial value or cost of this advertisement placement"
+        },
+        "width": {
+          "type": "integer",
+          "description": "Ad unit width in mm"
+        },
+        "height": {
+          "type": "integer",
+          "description": "Ad unit height in mm"
+        },
+        "x": {
+          "type": "integer",
+          "description": "Upper left ad boundary horizontal coordinate in mm"
+        },
+        "y": {
+          "type": "integer",
+          "description": "Upper left ad boundary vertical coordinate in mm"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["retail", "classified", "editorial", "political", "finance", "special"]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "client", "revenue", "width", "height", "x", "y", "category", "pageId", "projectId", "createdAt", "updatedAt"]
+    },
+    "Version": {
+      "title": "Version Restore Checklist",
+      "description": "Historically tracked and timestamped snapshot of current plan pages",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "pages": {
+          "type": "array",
+          "description": "Deep array representation holding serialized page metadata snapshots for instant restores"
+        },
+        "projectId": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "name", "timestamp", "pages", "projectId"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Collection of register user profiles"
+    },
+    "projects/{projectId}": {
+      "schema": "Project",
+      "description": "Primary newspaper plan issue schemas"
+    },
+    "projects/{projectId}/pages/{pageId}": {
+      "schema": "Page",
+      "description": "Sub-collection indexing broadsheet pages"
+    },
+    "projects/{projectId}/pages/{pageId}/ads/{adId}": {
+      "schema": "Ad",
+      "description": "Hierarchical advertising positioning boxes"
+    },
+    "projects/{projectId}/versions/{versionId}": {
+      "schema": "Version",
+      "description": "Historic timeline restore nodes"
+    }
+  }
+}
